@@ -41,6 +41,15 @@ if [ "X" = "X$token" ]; then
     shift
 fi
 
+# Optional patchwork project to restrict posting to (e.g. "ovs", "ovn").
+# When set, each patch's project is looked up via the patchwork API before
+# posting, since projects can't always be told apart locally (e.g. ovs and
+# ovn patches both arrive on the ovs-dev mailing list).
+if [ "X" = "X$pw_project" ]; then
+    pw_project="$1"
+    shift
+fi
+
 if [ "X" = "X$pw_instance" -o "X" = "X$token" -o "X" = "X$mail_archive" ]; then
     echo "Missing arguments to $0. Exiting" 1>&2
     exit 1
@@ -84,6 +93,25 @@ send_post() {
     if check_id_exists "$patch_id" "$target_url" ; then
         echo "Skipping \"$link\" - already reported." 1>&2
         return 0
+    fi
+
+    if [ -n "$pw_project" ]; then
+        patch_detail="$(run_curl -A "(pw-ci) pw-post" -sSf -X GET \
+            --header "Content-Type: application/json" \
+            "${pw_instance}/api/patches/${patch_id}/")"
+        if [ $? -ne 0 ]; then
+            echo "Failed to get patch details on patch_id ${patch_id}" 1>&2
+            # Don't store this as processed in case the server has a temporary issue.
+            return 0
+        fi
+
+        patch_project="$(echo "$patch_detail" | jq -r '.project.link_name // .project.name // empty')"
+        if [ "X$patch_project" != "X$pw_project" ]; then
+            echo "Skipping \"$link\" - patch $patch_id belongs to project" \
+                 "\"$patch_project\", not \"$pw_project\"." 1>&2
+            add_check_scanned_url "$patch_id" "$target_url"
+            return 0
+        fi
     fi
 
     # Get reports from patch
