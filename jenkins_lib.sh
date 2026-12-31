@@ -85,7 +85,7 @@ function jenkins_submit_series() {
         ]
         }'
 
-    curl -s -f -X POST \
+    curl -f -X POST \
          -A "(pw-ci) jenkins-sub-${PROJECT}" \
          -H "${jenkins_crumb_value}" \
          --data token="${!jenkins_job_token}" \
