@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # SPDX-Identifier: gpl-2.0-or-later
 # Copyright (C) 2019, Red Hat, Inc.
 #
